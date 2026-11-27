@@ -18,6 +18,7 @@ import { nativeFeatureTraceSummaryViewResultSchema } from "../domain/analysisVie
 import { nativeFunctionMatchingSummaryViewResultSchema } from "../domain/analysisView/summarySchemas/nativeFunctionMatchingSummarySchema.js";
 import { nativeFunctionSummaryViewResultSchema } from "../domain/analysisView/summarySchemas/nativeFunctionSummarySchema.js";
 import { nativeInventorySummaryViewResultSchema } from "../domain/analysisView/summarySchemas/nativeInventorySummarySchema.js";
+import { nativeFunctionAnnotationsSummaryViewResultSchema } from "../domain/analysisView/summarySchemas/nativeFunctionAnnotationsSummarySchema.js";
 import { nativeLoadImageSummaryViewResultSchema } from "../domain/analysisView/summarySchemas/nativeLoadImageSummarySchema.js";
 import { nativeObservationSummaryViewResultSchemas } from "../domain/analysisView/summarySchemas/nativeObservationSummarySchemas.js";
 import { nativeProcedureReferencesSummaryViewResultSchema } from "../domain/analysisView/summarySchemas/nativeProcedureReferencesSummarySchema.js";
@@ -155,7 +156,6 @@ const bookmarkFacetSchema = z.discriminatedUnion("state", [
 /** Exact structured-content schemas shared by direct analysis providers. */
 export const officialOutputSchemas = {
   search_bytes: evidenceResultOf(byteSearchResultSchema),
-  annotate_native_function: evidenceResultOf(nativeFunctionAnnotationsSchema),
   inspect_native_load_image: analysisDetailOutputSchemaOf(
     nativeLoadImageSchema,
     nativeLoadImageSummaryViewResultSchema,
@@ -245,6 +245,10 @@ export const officialOutputSchemas = {
   procedure_pseudo_code: analysisDetailOutputSchemaOf(
     nullableText,
     procedurePseudocodeSummaryViewResultSchema,
+  ),
+  annotate_native_function: analysisDetailOutputSchemaOf(
+    nativeFunctionAnnotationsSchema,
+    nativeFunctionAnnotationsSummaryViewResultSchema,
   ),
   resolve_containing_procedure: analysisDetailOutputSchemaOf(
     nativeObservationSourceSchemas.resolve_containing_procedure,

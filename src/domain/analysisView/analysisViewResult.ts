@@ -284,6 +284,7 @@ import {
   playwrightTraceSummaryViewResultSchema,
 } from "./summarySchemas/playwrightTraceSummarySchemas.js";
 import { procedurePseudocodeSummaryViewResultSchema } from "./summarySchemas/procedurePseudocodeSummarySchema.js";
+import { nativeFunctionAnnotationsSummaryViewResultSchema } from "./summarySchemas/nativeFunctionAnnotationsSummarySchema.js";
 import {
   pythonPycCodeObjectsViewResultSchema,
   pythonPycSummaryViewResultSchema,
@@ -384,6 +385,7 @@ export {
   nativeProcedureReferencesSummaryViewResultSchema,
   nativeValueTraceSummaryViewResultSchema,
   nugetNupkgSummaryViewResultSchema,
+  nativeFunctionAnnotationsSummaryViewResultSchema,
   objdumpSummaryViewResultSchema,
   ociImageLayoutSummaryViewResultSchema,
   pcapCaptureSummaryViewResultSchema,
@@ -786,6 +788,7 @@ export const analysisViewResultSchema = z.discriminatedUnion("kind", [
   z.discriminatedUnion("parent_operation", [
     webSourceLocationSummaryViewResultSchema,
     procedurePseudocodeSummaryViewResultSchema,
+    nativeFunctionAnnotationsSummaryViewResultSchema,
     nativeObservationSummaryViewResultSchema,
     nativeValueTraceSummaryViewResultSchema,
     erlangBeamSummaryViewResultSchema,

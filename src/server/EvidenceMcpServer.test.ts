@@ -597,7 +597,7 @@ describe("SDK argument name guidance", () => {
     }
   });
 
-  it("guides search_strings caller from query to pattern", async () => {
+  it("accepts query as an alias for search_strings pattern", async () => {
     const session = await createGuidanceClientServer(
       "search_strings",
       officialContract("search_strings").inputSchema,
@@ -607,18 +607,8 @@ describe("SDK argument name guidance", () => {
         name: "search_strings",
         arguments: { query: "admin" },
       });
-      expect(result.isError).toBe(true);
-      const payload = JSON.parse(firstText(result) ?? "null");
-      expect(payload.error.code).toBe("invalid_request");
-      expect(payload.error.details.issues).toContainEqual(
-        expect.objectContaining({
-          path: ["query"],
-          reason: "unknown_argument",
-          expected: "pattern",
-          message: expect.stringMatching(/query.*pattern/i),
-        }),
-      );
-      expect(payload.error.remediation.action).toMatch(/pattern.*query/i);
+      expect(result.isError).not.toBe(true);
+      expect(firstText(result)).toContain("valid call");
     } finally {
       await session.close();
     }

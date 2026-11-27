@@ -17,6 +17,7 @@ import type { ResetInvestigationReceipt } from "../../domain/investigationLifecy
 import type { SavedAnalysisSnapshot } from "../../domain/savedAnalysisSnapshot.js";
 
 import type { BinaryTarget } from "../../domain/binaryTargetTypes.js";
+import { expandHomePath } from "../../domain/localPath.js";
 import { AnalysisCleanupRelease } from "../../domain/analysisCleanupRelease.js";
 import {
   analysisProfilesEqual,
@@ -275,7 +276,7 @@ export class BinarySession
             "No app resource reader is configured.",
           ),
         );
-      const resolved = await resolveAppBundleResourceRoot(path);
+      const resolved = await resolveAppBundleResourceRoot(expandHomePath(path));
       if (!resolved.ok) return resolved;
       if (isAborted(options.signal))
         return err(cancelledBy("open_bundle_resources", options.signal));
@@ -507,7 +508,7 @@ export class BinarySession
           resources: this.fileResources,
           router: this.#providerRouter,
           current: this.#active,
-          path,
+          path: expandHomePath(path),
           options: admitted,
           stagedSnapshotMismatch: (target, profile) =>
             this.snapshotMismatch(target, profile),

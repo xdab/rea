@@ -176,3 +176,30 @@ it("preserves string display and decoding facts, while empty results retain unkn
       .coverage,
   ).toMatchObject({ status: "empty", total: 0, exhausted: true });
 });
+
+it("returns a bounded first page and its continuation in the summary", () => {
+  const original = Array.from({ length: 70 }, (_, index) => ({
+    address: `0x${index.toString(16)}`,
+    value: `p${index}`,
+  }));
+  const summary = project(parent(freezeJsonSnapshot(original)), {
+    kind: "summary",
+  });
+  if (
+    summary.kind !== "summary" ||
+    summary.parent_operation !== "search_procedures"
+  )
+    throw new Error("Expected a native inventory summary");
+  expect(summary.summary).toMatchObject({ row_count: 70, next_offset: 32 });
+  expect(summary.summary.rows).toHaveLength(32);
+  expect(summary.summary.rows[0]).toEqual({
+    source_index: 0,
+    record: { address: "0x0", value: "p0" },
+  });
+  expect(summary.coverage).toMatchObject({
+    status: "page",
+    total: 70,
+    next_offset: 32,
+    exhausted: false,
+  });
+});

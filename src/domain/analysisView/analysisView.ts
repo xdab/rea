@@ -1,5 +1,6 @@
 import { projectWebSourceLocationView } from "./webSourceLocationView.js";
 import { projectNativeProcedureReferencesView } from "./nativeProcedureReferencesView.js";
+import { projectNativeFunctionAnnotationsView } from "./nativeFunctionAnnotationsView.js";
 import { projectPlaywrightTraceView } from "./playwrightTraceView.js";
 import { projectWebPageView } from "./webPageView.js";
 import { projectWebExecutionView } from "./webExecutionView.js";
@@ -200,6 +201,7 @@ const retain = (
 
 const retainedViewProjectors = new Map<string, RetainedViewProjector>([
   retain("procedure_pseudo_code", projectProcedurePseudocodeView),
+  retain("annotate_native_function", projectNativeFunctionAnnotationsView),
   retain("inspect_native_instruction", projectNativeInstructionReferencesView),
   retain("trace_feature", projectNativeFeatureTraceView),
   ...NATIVE_OBSERVATION_OPERATIONS.map((operation) =>

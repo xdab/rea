@@ -349,6 +349,20 @@ const projectPrimarySessionError = (
           "Choose an explicit procedure entry address from the reported candidates. Use list_procedures or search_procedures to inspect the current Ghidra inventory.";
         relatedOperations = ["list_procedures", "search_procedures"];
         break;
+      case "procedure_not_found":
+        recovery =
+          (entryHint === undefined ? "" : `${entryHint} `) +
+          "The selector is not an observed Ghidra procedure name or an address inside a procedure. For an address, use resolve_containing_procedure to distinguish an unannexed body (not_in_procedure) from outside segments; inspect bytes with read_bytes or objdump when the provider inventory does not cover them. For a name, use search_procedures or list_procedures to inspect the current inventory. An inventory miss leaves the function's presence in the artifact unknown." +
+          (source === "existing-project"
+            ? " The selected project's previous analysis completeness is unknown. To explicitly request a separate fresh import, start a new REA process without REA_GHIDRA_PROJECT_PATH and REA_GHIDRA_PROGRAM_NAME. That separate analysis excludes the selected project's annotations and other edits."
+            : "");
+        relatedOperations = [
+          "resolve_containing_procedure",
+          "read_bytes",
+          "list_procedures",
+          "search_procedures",
+        ];
+        break;
       default:
         recovery =
           (entryHint === undefined ? "" : `${entryHint} `) +

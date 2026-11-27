@@ -26,7 +26,11 @@ export const enhancedInputSchemas = {
   get_objc_protocols: z.strictObject({}),
   batch_decompile: z.strictObject({
     addresses: z
-      .array(z.string().describe("A provider-normalized procedure address"))
+      .array(
+        z
+          .string()
+          .describe("A procedure symbol or provider-normalized address"),
+      )
       .max(MAX_ENHANCED_RECORDS)
       .default([]),
   }),

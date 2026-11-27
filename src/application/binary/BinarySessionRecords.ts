@@ -31,6 +31,7 @@ import type {
   UnknownQuery,
 } from "../investigation/InvestigationRecordPort.js";
 import { err, ok, type Result } from "../../domain/result.js";
+import { expandHomePath } from "../../domain/localPath.js";
 import type {
   AnalysisExecution,
   AnalysisOperation,
@@ -175,7 +176,7 @@ export abstract class BinarySessionRecords {
 
   /** Read one snapshot while retaining failed descriptors under this session. */
   readAnalysisSnapshot(path: string, signal?: AbortSignal) {
-    return readSnapshotFile(path, signal, this.fileResources);
+    return readSnapshotFile(expandHomePath(path), signal, this.fileResources);
   }
 
   /** Persist one provider-neutral snapshot under this session's resource owner. */
@@ -186,7 +187,12 @@ export abstract class BinarySessionRecords {
   ): Promise<
     Result<{ readonly path: string; readonly bytes: number }, AnalysisError>
   > {
-    return writeSnapshotFile(snapshot, path, overwrite, this.fileResources);
+    return writeSnapshotFile(
+      snapshot,
+      expandHomePath(path),
+      overwrite,
+      this.fileResources,
+    );
   }
 
   /** Retry retained target reads and snapshot files at the owning session shutdown. */

@@ -131,7 +131,7 @@ describe("official operation arguments", () => {
     };
     const client = await connect({ execute });
     for (const [name, parameters] of [
-      ["procedure_pseudo_code", { procedure: "main" }],
+      ["procedure_pseudo_code", { procedure: "main", detail: "complete" }],
       ["search_bytes", { pattern: "48 ??" }],
       ["search_bytes", { pattern: "48 ??", limit: 100 }],
       ["search_strings", { pattern: "entry" }],
@@ -147,12 +147,22 @@ describe("official operation arguments", () => {
       );
       const mcp = await client.callTool({ name, arguments: parameters });
       expect(mcp.isError).not.toBe(true);
-      expect(calls.slice(-2)).toEqual([
-        { name, parameters },
-        { name, parameters },
+      // detail is adapter delivery control for procedure_pseudo_code and does
+      // not cross the MCP provider boundary.
+      const providerParameters =
+        name === "procedure_pseudo_code" ? { procedure: "main" } : parameters;
+      const providerCalls = calls.slice(-2).map((call) => ({
+        name: call.name,
+        parameters: Object.fromEntries(
+          Object.entries(call.parameters).filter(([key]) => key !== "detail"),
+        ),
+      }));
+      expect(providerCalls).toEqual([
+        { name, parameters: providerParameters },
+        { name, parameters: providerParameters },
       ]);
       expect(mcp.structuredContent).toMatchObject({
-        parameters: cli.parameters,
+        parameters: providerParameters,
       });
       expect(cli.parameters).toEqual(parameters);
       expect(cli.parameters).not.toHaveProperty("document");
@@ -226,7 +236,11 @@ describe("official operation arguments", () => {
     });
     const reply = await client.callTool({
       name: "annotate_native_function",
-      arguments: { procedure: annotations.address, inline_comment: "" },
+      arguments: {
+        procedure: annotations.address,
+        inline_comment: "",
+        detail: "complete",
+      },
     });
     expect(reply.isError).not.toBe(true);
     expect(parameters).toEqual([

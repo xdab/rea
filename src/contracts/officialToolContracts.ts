@@ -1,5 +1,8 @@
 import { requireOutputSchema } from "./toolOutputSchemaPrimitives.js";
-import { analysisDetailSchema } from "./analysisDetail.js";
+import {
+  analysisDetailSchema,
+  analysisDetailSummaryDefaultSchema,
+} from "./analysisDetail.js";
 import { z } from "zod";
 import { jsonRecordSchema } from "../domain/jsonRecord.js";
 import { nativeFunctionAnnotationsInputSchema } from "../domain/native/nativeFunctionAnnotations.js";
@@ -36,6 +39,22 @@ export const decompileAnalysisSelection = decompileAnalysisSchema
   .describe(
     "Select standalone analysis. independent_fresh requires independent_decompile. call_destination requires call_destination_decompile and an exact address.",
   );
+
+/**
+ * Native inventory search accepts the family's `pattern` and the catalog
+ * search spelling `query`. The provider boundary normalizes the alias to
+ * `pattern`, so no provider has to grow a second argument name.
+ */
+const searchInputSchema = z.object({
+  ...nativeSearchInput,
+  pattern: nativeSearchInput.pattern.optional(),
+  query: z
+    .string()
+    .min(1)
+    .optional()
+    .describe("Alias for pattern; provide exactly one of pattern or query."),
+  detail: analysisDetailSchema,
+});
 
 /** The contracts below that the CLI exposes as commands. */
 const OFFICIAL_CLI_CONTRACTS: ReadonlySet<string> = new Set([
@@ -89,8 +108,12 @@ export const OFFICIAL_TOOL_CONTRACTS = [
       writesFilesystem: true,
       mayDiscardData: true,
     }),
-    "Atomically rename one function, set its prototype and/or change entry comments, verify readback, and return its refreshed complete dossier. signature is a C prototype over types the database holds, e.g. `double f(struct session *s, unsigned mask)`; it makes pseudocode use those parameter and field names. Its function name is a placeholder (rename with name); add missing types with define_native_data_types first. Ghidra resolves interior addresses to function entries; use procedure_address to select the entry explicitly. Edits change analysis metadata, never executable bytes; empty comment text clears it. Invalid edits roll back together. Ghidra checkpoint mode saves on normal close; ephemeral mode discards edits, including in CLI cleanup. Check binary_session for the mode. Windows P0 and providers without this capability are unsupported.",
-    nativeFunctionAnnotationsInputSchema,
+    "Atomically rename one function, set its prototype and/or change entry comments, verify readback, and return its refreshed complete dossier. signature is a C prototype over types the database holds, e.g. `double f(struct session *s, unsigned mask)`; it makes pseudocode use those parameter and field names. Its function name is a placeholder (rename with name); add missing types with define_native_data_types first. Ghidra resolves interior addresses to function entries; use procedure_address to select the entry explicitly. Edits change analysis metadata, never executable bytes; empty comment text clears it. Invalid edits roll back together. detail summary (default) returns the annotation readback and effects, retaining the refreshed complete dossier in this session for inspect_analysis_view; complete returns the full dossier inline. Ghidra checkpoint mode saves on normal close; ephemeral mode discards edits, including in CLI cleanup. Check binary_session for the mode. Windows P0 and providers without this capability are unsupported.",
+    z.object({
+      ...nativeFunctionAnnotationsInputSchema.shape,
+      detail: analysisDetailSummaryDefaultSchema,
+    }),
+    { evidenceParameters: "omit-detail" },
   ),
   official(
     "define_native_data_types",
@@ -132,7 +155,7 @@ export const OFFICIAL_TOOL_CONTRACTS = [
   official(
     "address_name",
     evidenceEffects,
-    "Resolve the primary analyzed name at a code or data address. Headless providers require an explicit address; GUI providers may default to their current cursor. Null means the provider has no primary name at that address.",
+    "Resolve the primary analyzed name at a code or data address. Headless providers require an explicit address; GUI providers may default to their current cursor. Null means the provider has no primary name at that address; it does not establish that the address is not a procedure. Use resolve_containing_procedure to test whether an address belongs to a procedure, and procedure_references for references at an address outside every procedure.",
     z.object({ document, address: optionalAddress }),
   ),
   official(
@@ -186,7 +209,7 @@ export const OFFICIAL_TOOL_CONTRACTS = [
   official(
     "list_names",
     evidenceEffects,
-    "List every analyzed memory and external symbol as address/value pairs. Provider metadata distinguishes Ghidra primary, dynamic, external, type, and source facts when available. Select detail summary for counts and retained native-inventory pages; omitted detail is complete within the agent result budget, else the retained summary.",
+    "List every analyzed memory and external symbol as address/value pairs. Provider metadata distinguishes Ghidra primary, dynamic, external, type, and source facts when available. Select detail summary for counts, a first page of rows and next_offset for native-inventory pages; omitted detail is complete within the agent result budget, else the retained summary.",
     z.object({
       document,
       address: optionalAddress,
@@ -197,7 +220,7 @@ export const OFFICIAL_TOOL_CONTRACTS = [
   official(
     "list_procedures",
     providerNetworkEvidenceEffects,
-    "List every analyzed procedure as address/value pairs after provider analysis. Ghidra metadata distinguishes thunks and external functions; use returned addresses in later function operations. Select detail summary for counts and retained native-inventory pages; omitted detail is complete within the agent result budget, else the retained summary.",
+    "List every analyzed procedure as address/value pairs after provider analysis. Ghidra metadata distinguishes thunks and external functions; use returned addresses in later function operations. Select detail summary for counts, a first page of rows and next_offset for native-inventory pages; omitted detail is complete within the agent result budget, else the retained summary.",
     z.object({ document, detail: analysisDetailSchema }),
     { evidenceParameters: "omit-detail" },
   ),
@@ -210,7 +233,7 @@ export const OFFICIAL_TOOL_CONTRACTS = [
   official(
     "list_strings",
     providerNetworkEvidenceEffects,
-    "List every provider-reported string object or candidate, or filter to one address, as address/value pairs with encoding, terminator status, and byte length when available. Hopper reads complete typed objects and retains its original display text as provider_value; long literals may span adjacent unterminated objects. Kuna scans mapped printable sequences of at least five characters, including unterminated fragments; references are not computed. Select detail summary for counts and retained native-inventory pages; omitted detail is complete within the agent result budget, else the retained summary.",
+    "List every provider-reported string object or candidate, or filter to one address, as address/value pairs with encoding, terminator status, and byte length when available. Hopper reads complete typed objects and retains its original display text as provider_value; long literals may span adjacent unterminated objects. Kuna scans mapped printable sequences of at least five characters, including unterminated fragments; references are not computed. Select detail summary for counts, a first page of rows and next_offset for native-inventory pages; omitted detail is complete within the agent result budget, else the retained summary.",
     z.object({
       document,
       address: optionalAddress,
@@ -246,15 +269,23 @@ export const OFFICIAL_TOOL_CONTRACTS = [
   official(
     "procedure_callees",
     providerNetworkEvidenceEffects,
-    "Return the provider's resolved direct callees for one procedure identified by symbol or address. Unresolved indirect calls may be absent; use analyze_function and typed references to preserve available edge uncertainty. Ghidra terminal-call assumptions that may cut the analyzed body are reported in Evidence limitations. Select detail summary for selected facts and a context digest; native-observation and native-context views retain complete source access.",
-    z.object({ procedure, document, detail: analysisDetailSchema }),
+    "Return the provider's resolved direct callees for one procedure identified by symbol or address. Unresolved indirect calls may be absent; use analyze_function and typed references to preserve available edge uncertainty. Ghidra terminal-call assumptions that may cut the analyzed body are reported in Evidence limitations. Select detail summary (default) for selected facts and a context digest; complete returns the full analysis Evidence inline; native-observation and native-context views retain complete source access.",
+    z.object({
+      procedure,
+      document,
+      detail: analysisDetailSummaryDefaultSchema,
+    }),
     { evidenceParameters: "omit-detail" },
   ),
   official(
     "procedure_callers",
     providerNetworkEvidenceEffects,
-    "Return the provider's resolved direct callers for one procedure identified by symbol or address. For a symbol or address outside every procedure, such as an import or its address-table slot, returns the procedures containing its recorded references. A name resolves the same way in find_xrefs_to_name, xrefs and these procedure tools: an exact observed name, or an import by its imported or library-qualified name where the provider reports the library. Results reflect completed static analysis and may omit unresolved indirect references. Ghidra terminal-call assumptions that may cut the analyzed body are reported in Evidence limitations. Select detail summary for selected facts and a context digest; native-observation and native-context views retain complete source access.",
-    z.object({ procedure, document, detail: analysisDetailSchema }),
+    "Return the provider's resolved direct callers for one procedure identified by symbol or address. For a symbol or address outside every procedure, such as an import or its address-table slot, returns the procedures containing its recorded references. A name resolves the same way in find_xrefs_to_name, xrefs and these procedure tools: an exact observed name, or an import by its imported or library-qualified name where the provider reports the library. Results reflect completed static analysis and may omit unresolved indirect references. Ghidra terminal-call assumptions that may cut the analyzed body are reported in Evidence limitations. Select detail summary (default) for selected facts and a context digest; complete returns the full analysis Evidence inline; native-observation and native-context views retain complete source access.",
+    z.object({
+      procedure,
+      document,
+      detail: analysisDetailSummaryDefaultSchema,
+    }),
     { evidenceParameters: "omit-detail" },
   ),
   official(
@@ -288,7 +319,7 @@ export const OFFICIAL_TOOL_CONTRACTS = [
   official(
     "procedure_pseudo_code",
     providerUiNetworkEvidenceEffects,
-    "Decompile one analyzed procedure by symbol or provider-normalized address. Returns provider-specific pseudocode or null, never original source; raw_result.pseudocode_absence distinguishes reported provider-failure from not-in-export, otherwise the cause is unknown. Use procedure_assembly for instruction precision. detail summary retains text for inspect_analysis_view native/pseudocode pages without another decompile; omitted detail is complete within the agent result budget, else the retained summary. analysis: independent_fresh requests a separate attempt only when binary_session advertises independent_decompile; it may use different analysis context. analysis: call_destination attempts standalone decompilation at an exact incoming direct call to an arm64 Mach-O address outside the procedure inventory when the capability declares call_destination_decompile. The result retains the call site and does not establish a discovered procedure. Ghidra accepts file-offset:0x... or unique file offsets when a 0x selector resolves to no procedure; existing analysis addresses take precedence, and space-qualified addresses avoid that fallback. Its terminal-call assumptions may truncate the analyzed body, as limitations report.",
+    "Decompile one analyzed procedure by symbol or provider-normalized address. Returns provider-specific pseudocode or null, never original source; raw_result.pseudocode_absence distinguishes reported provider-failure from not-in-export, otherwise the cause is unknown. Use procedure_assembly for instruction precision. detail complete (default) returns the pseudocode text inline, the one-call way to read a body; summary retains it for inspect_analysis_view native/pseudocode pages without another decompile. For several bodies, batch_decompile returns one ordered item per symbol or address instead of looping this tool. analysis: independent_fresh requests a separate attempt only when binary_session advertises independent_decompile; it may use different analysis context. analysis: call_destination attempts standalone decompilation at an exact incoming direct call to an arm64 Mach-O address outside the procedure inventory when the capability declares call_destination_decompile. The result retains the call site and does not establish a discovered procedure. Ghidra accepts file-offset:0x... or unique file offsets when a 0x selector resolves to no procedure; existing analysis addresses take precedence, and space-qualified addresses avoid that fallback. Its terminal-call assumptions may truncate the analyzed body, as limitations report.",
     z.object({
       procedure,
       document,
@@ -307,15 +338,15 @@ export const OFFICIAL_TOOL_CONTRACTS = [
   official(
     "search_procedures",
     providerNetworkEvidenceEffects,
-    "Find analyzed procedures by literal name (default) or regex, including accepted secondary names. Returns deterministic provider-inventory matches under primary names with matched_aliases and available thunk/external metadata. For Ghidra case-insensitive literal searches, raw_result holds Ghidra's candidates only when Unicode filtering removed any; normalized_result holds matches. Select detail summary for counts and retained native-inventory pages; omitted detail is complete within the agent result budget, else the retained summary. Regex uses Java Pattern in Ghidra and ECMAScript Unicode in Kuna, IDA and Hopper; binary_session and errors report effective limits and recovery.",
-    z.object({ ...nativeSearchInput, detail: analysisDetailSchema }),
+    "Find analyzed procedures by literal name (default) or regex, including accepted secondary names. `pattern` is the search text; `query` is accepted as an alias, and exactly one is required. Returns deterministic provider-inventory matches under primary names with matched_aliases and available thunk/external metadata. For Ghidra case-insensitive literal searches, raw_result holds Ghidra's candidates only when Unicode filtering removed any; normalized_result holds matches. Select detail summary for counts, a first page of rows and next_offset for native-inventory pages; omitted detail is complete within the agent result budget, else the retained summary. Regex uses Java Pattern in Ghidra and ECMAScript Unicode in Kuna, IDA and Hopper; binary_session and errors report effective limits and recovery.",
+    searchInputSchema,
     { evidenceParameters: "omit-detail" },
   ),
   official(
     "search_strings",
     providerNetworkEvidenceEffects,
-    "Find provider-reported strings by literal text (default) or regex. Complete results cover that inventory, not all artifact text; packed/undefined strings or independently matched fragments may be missing. Ghidra search_bytes finds known encoded bytes without establishing string identity/use; xrefs inspects references at a known address. Kuna scans mapped sequences of at least five characters without references or read_bytes. Hopper preserves decoded typed objects, display text and decoding unknowns. For Ghidra case-insensitive literal searches, raw_result holds candidates only when Unicode filtering removed any; normalized_result holds matches. Select detail summary for counts and retained native-inventory pages; omitted detail is complete within the agent result budget, else the retained summary. Regex uses Java Pattern in Ghidra and ECMAScript Unicode elsewhere; binary_session/errors report limits.",
-    z.object({ ...nativeSearchInput, detail: analysisDetailSchema }),
+    "Find provider-reported strings by literal text (default) or regex. `pattern` is the search text; `query` is accepted as an alias, and exactly one is required. Complete results cover that inventory, not all artifact text; packed/undefined strings or independently matched fragments may be missing. Ghidra search_bytes finds known encoded bytes without establishing string identity/use; xrefs inspects references at a known address. Kuna scans mapped sequences of at least five characters without references or read_bytes. Hopper preserves decoded typed objects, display text and decoding unknowns. For Ghidra case-insensitive literal searches, raw_result holds candidates only when Unicode filtering removed any; normalized_result holds matches. Select detail summary for counts, a first page of rows and next_offset for native-inventory pages; omitted detail is complete within the agent result budget, else the retained summary. Regex uses Java Pattern in Ghidra and ECMAScript Unicode elsewhere; binary_session/errors report limits.",
+    searchInputSchema,
     { evidenceParameters: "omit-detail" },
   ),
   official(

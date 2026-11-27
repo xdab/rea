@@ -67,7 +67,7 @@ export const FUNCTION_WORKFLOW_TOOL_CONTRACTS = [
   functionWorkflow(
     "analyze_function",
     providerUiNetworkEvidenceEffects,
-    "Inspect one native function by symbol or provider-returned address. Default summary returns identity, pseudocode size, facet counts and value-flow availability while retaining the complete dossier. Read selected facts with inspect_analysis_view using normalized_result.parent_evidence_id; detail complete returns everything inline. Facets include pseudocode, assembly, body ranges, comments, calls, references, strings/names, CFG and native API observations. Extents reflect provider analysis; limitations report unknown ranges and possible Ghidra terminal-call truncation.",
+    "Inspect one native function by symbol or provider-returned address. Default summary returns a flat dossier at the top level: procedure, a pseudocode text prefix of at most 8192 UTF-16 code units, comments, facet counts and value-flow availability, while retaining the complete dossier. The same facts remain under summary for compatibility; prefer the top-level fields. Page the pseudocode remainder or other selected facts with inspect_analysis_view using normalized_result.parent_evidence_id; detail complete returns everything inline. Facets include pseudocode, assembly, body ranges, comments, calls, references, strings/names, CFG and native API observations. Extents reflect provider analysis; limitations report unknown ranges and possible Ghidra terminal-call truncation. For several bodies, use batch_decompile with the selected symbols or addresses instead of looping this tool.",
   ),
   functionWorkflow(
     "inspect_native_api",

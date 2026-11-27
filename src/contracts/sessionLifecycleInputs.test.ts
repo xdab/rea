@@ -1,8 +1,21 @@
+import { homedir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
+import { expandHomePath } from "../domain/localPath.js";
 import { openBinaryInputSchema } from "./sessionLifecycleInputs.js";
 
 describe("open_binary raw-binary input contract", () => {
+  it("accepts a leading tilde and expands it for the session owner", () => {
+    expect(
+      openBinaryInputSchema.safeParse({ path: "~/firmware/stock.elf" }).success,
+    ).toBe(true);
+    expect(openBinaryInputSchema.safeParse({ path: "~" }).success).toBe(true);
+    expect(expandHomePath("~/firmware/stock.elf")).toBe(
+      join(homedir(), "firmware/stock.elf"),
+    );
+    expect(expandHomePath("~")).toBe(homedir());
+  });
   it("accepts header detection without architecture", () => {
     expect(
       openBinaryInputSchema.safeParse({ path: "/tmp/fixture.bin" }).success,

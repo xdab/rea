@@ -23,6 +23,7 @@ import {
   managedAnalysisForAdmission,
 } from "./providerOperationFamilies.js";
 import { OFFICIAL_TOOL_CONTRACTS } from "../contracts/officialToolContracts.js";
+import { normalizeNativeSearchParameters } from "../domain/native/nativeSearch.js";
 import { NATIVE_TOOL_CONTRACTS } from "../contracts/native/nativeToolContracts.js";
 import { ARTIFACT_TOOL_CONTRACTS } from "../contracts/artifactToolContracts.js";
 import { MANAGED_TOOL_CONTRACTS } from "../contracts/managed/managedToolContracts.js";
@@ -366,6 +367,11 @@ export const createServer = (
         providerOperations: {
           contracts: OFFICIAL_TOOL_CONTRACTS,
           activeTarget,
+          parametersForExecution: (operation, parameters) =>
+            operation === "search_procedures" ||
+            operation === "search_strings"
+              ? normalizeNativeSearchParameters(operation, parameters)
+              : parameters,
           ...(session === undefined
             ? {}
             : {

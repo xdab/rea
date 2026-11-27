@@ -32,26 +32,42 @@ const valueFlowFacetCountSchema = z
     "Observed rows; null when value_flow.available is false because native_value_flow was not recorded or the provider declared it unavailable (unknowns names which), so no rows is not evidence of none.",
   );
 
+/** Maximum pseudocode prefix delivered inline by the flat function summary. */
+export const SUMMARY_PSEUDOCODE_TEXT_LIMIT = 8192;
+
+const commentSchema = z.strictObject({
+  address: z.string(),
+  kind: z.enum(["comment", "inline"]),
+  text: z.string(),
+});
+
+const pseudocodeSummaryFields = {
+  available: z
+    .boolean()
+    .describe(
+      "Provider facet_availability for pseudocode when declared; otherwise whether decompiled text is present. The flag is authoritative over raw length.",
+    ),
+  code_units: z
+    .number()
+    .int()
+    .nonnegative()
+    .describe(
+      "Pseudocode length in UTF-16 code units, the unit inspect_analysis_view pages pseudocode by.",
+    ),
+};
+
 /** Compact analyze_function dossier; the complete dossier stays retained for facet paging. */
 const nativeFunctionSummarySchema = z.strictObject({
   procedure: z.strictObject({
     name: z.string(),
     address: z.string(),
   }),
-  pseudocode: z.strictObject({
-    available: z
-      .boolean()
-      .describe(
-        "Provider facet_availability for pseudocode when declared; otherwise whether decompiled text is present. The flag is authoritative over raw length.",
-      ),
-    code_units: z
-      .number()
-      .int()
-      .nonnegative()
-      .describe(
-        "Pseudocode length in UTF-16 code units, the unit inspect_analysis_view pages pseudocode by.",
-      ),
-  }),
+  pseudocode: z.strictObject(pseudocodeSummaryFields),
+  comments: z
+    .array(commentSchema)
+    .describe(
+      "Observed function comments in provider order. The counts object still reports how many the provider observed.",
+    ),
   value_flow: z.strictObject({
     available: z.boolean(),
     truncated: z
@@ -89,10 +105,33 @@ const nativeFunctionSummarySchema = z.strictObject({
   limitation_count: z.number().int().nonnegative(),
 });
 
+/**
+ * Flat analyze_function facts: the same summary fields at the top level, with
+ * a bounded pseudocode prefix. `summary` remains for callers that already read
+ * the nested shape; new batch reads use the top-level fields.
+ */
+const nativeFunctionFlatSummarySchema = nativeFunctionSummarySchema.extend({
+  pseudocode: z.strictObject({
+    ...pseudocodeSummaryFields,
+    text: z
+      .string()
+      .nullable()
+      .describe(
+        "Pseudocode prefix of at most SUMMARY_PSEUDOCODE_TEXT_LIMIT UTF-16 code units, or null when the provider declared pseudocode unavailable. Page the remainder with inspect_analysis_view facet pseudocode at text.length.",
+      ),
+    text_truncated: z
+      .boolean()
+      .describe(
+        "Whether text omits the remainder of the pseudocode; code_units still reports the full length.",
+      ),
+  }),
+});
+
 /** Compact analyze_function summary that retains the complete native dossier Evidence. */
 export const nativeFunctionSummaryViewResultSchema = z.strictObject({
   ...summaryViewResultBase,
   parent_operation: z.literal("analyze_function"),
   procedure_address: z.string().nullable(),
+  ...nativeFunctionFlatSummarySchema.shape,
   summary: nativeFunctionSummarySchema,
 });

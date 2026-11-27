@@ -197,7 +197,15 @@ it("retains terminal-call qualifications across live dossiers and snapshot-backe
         arguments:
           name === "analyze_function"
             ? { procedure: identity.address, detail: "complete" }
-            : { procedure: identity.address, document: "fixture" },
+            : name === "procedure_pseudo_code" ||
+                name === "procedure_callees" ||
+                name === "procedure_callers"
+              ? {
+                  procedure: identity.address,
+                  document: "fixture",
+                  detail: "complete",
+                }
+              : { procedure: identity.address, document: "fixture" },
       };
       const reply = await harness.mcp.callTool(request);
       expect(reply.isError, `${name}: ${JSON.stringify(reply)}`).not.toBe(true);
@@ -307,6 +315,7 @@ it("rejects contradictory annotation readback across the provider and MCP bounda
       arguments: {
         procedure: annotations.address,
         inline_comment: "Finding",
+        detail: "complete",
       },
     });
     expect(accepted.isError).not.toBe(true);
@@ -326,6 +335,7 @@ it("rejects contradictory annotation readback across the provider and MCP bounda
         arguments: {
           procedure: annotations.address,
           inline_comment: "Finding",
+          detail: "complete",
         },
       });
       expect(reply.isError).toBe(true);

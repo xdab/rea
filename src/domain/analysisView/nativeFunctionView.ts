@@ -18,6 +18,7 @@ import {
   completeWithinViewCoverage,
   pageViewCoverage,
 } from "./analysisViewCoverage.js";
+import { SUMMARY_PSEUDOCODE_TEXT_LIMIT } from "./summarySchemas/nativeFunctionSummarySchema.js";
 
 type Artifact = { readonly path: string; readonly sha256: string };
 
@@ -153,6 +154,7 @@ const summarizeDossier = (dossier: FunctionDossier) => {
         dossier.pseudocode.length > 0,
       code_units: dossier.pseudocode.length,
     },
+    comments: dossier.comments,
     value_flow: {
       available: flow !== undefined,
       // Unavailable value-flow examined nothing: whether it would be
@@ -201,22 +203,46 @@ const summarizeDossier = (dossier: FunctionDossier) => {
   };
 };
 
+const pseudocodeText = (dossier: FunctionDossier) => {
+  const available =
+    dossier.facet_availability?.pseudocode?.available ??
+    dossier.pseudocode.length > 0;
+  return {
+    text: available
+      ? dossier.pseudocode.slice(0, SUMMARY_PSEUDOCODE_TEXT_LIMIT)
+      : null,
+    text_truncated:
+      available && dossier.pseudocode.length > SUMMARY_PSEUDOCODE_TEXT_LIMIT,
+  };
+};
+
 const summaryView = (
   view: SummaryAnalysisView,
   dossier: FunctionDossier,
   common: ReturnType<typeof parentFields>,
-) => ({
-  kind: "summary" as const,
-  view,
-  summary: summarizeDossier(dossier),
-  coverage: completeWithinViewCoverage(1),
-  ...common,
-  unknowns: uniqueSorted([
-    ...common.unknowns,
-    ...unavailableFacetUnknowns(dossier),
-    ...unrecordedFacetUnknowns(dossier),
-  ]),
-});
+) => {
+  const summary = summarizeDossier(dossier);
+  const pseudocode = pseudocodeText(dossier);
+  return {
+    kind: "summary" as const,
+    view,
+    ...summary,
+    pseudocode: { ...summary.pseudocode, ...pseudocode },
+    summary,
+    coverage: completeWithinViewCoverage(1),
+    ...common,
+    unknowns: uniqueSorted([
+      ...common.unknowns,
+      ...unavailableFacetUnknowns(dossier),
+      ...unrecordedFacetUnknowns(dossier),
+      ...(pseudocode.text_truncated
+        ? [
+            "pseudocode text is truncated in this summary; page the remainder with inspect_analysis_view",
+          ]
+        : []),
+    ]),
+  };
+};
 
 /** Project bounded native function facets from complete retained Evidence without reanalysis. */
 export const projectNativeFunctionView = (

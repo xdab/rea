@@ -9,6 +9,7 @@ import { join } from "node:path";
 import { parseAnalysisSnapshot } from "#dist/domain/analysisSnapshot.js";
 import { parseEvidenceBundle } from "#dist/domain/evidenceBundle.js";
 import { toolContract } from "#dist/contracts/toolContracts.js";
+import { nativeFunctionAnnotationsSchema } from "#dist/domain/native/nativeFunctionAnnotations.js";
 
 /** @typedef {import("@modelcontextprotocol/client").Client} Client */
 /** @typedef {import("./mcp-verifier-results.mjs").ToolName} ToolName */
@@ -44,9 +45,9 @@ const completeDossier = (result) => {
 };
 
 // Bundle records keep each operation's normalized result as JSON; read it
-// through that operation's own contract.
-const annotationResult = toolContract("annotate_native_function").outputSchema
-  .shape.normalized_result;
+// through the operation's own result schema. Records always store the
+// complete result, not the summary view.
+const annotationResult = nativeFunctionAnnotationsSchema;
 const nativeApiResult =
   toolContract("inspect_native_api").outputSchema.shape.normalized_result;
 
@@ -234,14 +235,15 @@ async function verifyConcurrentSnapshotClose({
     name: "rea_concurrent_snapshot_edit",
     comment:
       "A successful edit must invalidate a concurrently requested snapshot.",
+    detail: "complete",
   });
   const close = rejectSnapshot("close_binary", { snapshot_path: destination });
-  const [updated] = await Promise.all([annotation, close]);
+  const [annotationResult] = await Promise.all([annotation, close]);
   await assert.rejects(access(destination), { code: "ENOENT" });
   assert.equal((await call("binary_session")).open, true);
   assert.deepEqual(
     await call("analyze_function", { procedure: entry, detail: "complete" }),
-    updated.dossier,
+    nativeFunctionAnnotationsSchema.parse(annotationResult).dossier,
   );
   // Discard the ephemeral edit and leave the caller with a pristine database.
   await call("close_binary");

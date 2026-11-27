@@ -296,6 +296,12 @@ explicit path or endpoint and do not need it.
   selected target. Choose one of the reported candidates and retry with its
   `provider_id`. Without an active target, `binary_session({})` shows host
   availability and leaves target support unknown.
+- A batch of related native functions: use `batch_decompile` with the selected
+  symbols or addresses; it returns one ordered body per item and preserves
+  per-item identity and limitations. Use `analyze_function` for a flat dossier
+  when counts, comments, callers or callees matter, and `procedure_pseudo_code`
+  for one body. If `tools/list` omits a tool, `discover_tools` with task
+  keywords loads it in a hot-cold catalog.
 
 For an existing IDA MCP configuration, use `open_binary` with the original
 input binary and `provider_id: "ida"`. Only the Hex-Rays (`hexrays`) profile

@@ -60,11 +60,37 @@ export const nativeInventoryViewRowSchema = z.strictObject({
   record: inventoryRecordSchema.partial().required({ address: true }),
 });
 
+/** Rows returned inline by the summary before the caller needs a paged view. */
+export const INVENTORY_SUMMARY_ROW_LIMIT = 32;
+
+/**
+ * Summary rows stay JSON-valued so the summary projection fits the shared
+ * Evidence contract. The native-inventory view keeps the exact record schema
+ * for field selection and row identity.
+ */
+const nativeInventorySummaryRowSchema = z.strictObject({
+  source_index: z.number().int().nonnegative(),
+  record: z.record(z.string(), jsonValueSchema),
+});
+
 export const nativeInventorySummarySchema = z.strictObject({
   collection: z.enum(["procedures", "strings", "names"]),
   row_count: z.number().int().nonnegative(),
   discovery_coverage: inventoryDiscoveryCoverageSchema,
   selectable_fields: z.array(fieldSchema),
+  rows: z
+    .array(nativeInventorySummaryRowSchema)
+    .describe(
+      `First ${INVENTORY_SUMMARY_ROW_LIMIT} retained rows in source order. row_count reports the complete retained count; page further rows with inspect_analysis_view kind native-inventory at next_offset.`,
+    ),
+  next_offset: z
+    .number()
+    .int()
+    .nonnegative()
+    .nullable()
+    .describe(
+      "Offset of the first row not included in this summary, or null when rows includes every retained row.",
+    ),
 });
 
 /** Retained inventory Evidence reads through its parent operation's contract. */
@@ -115,7 +141,10 @@ export const projectNativeInventoryView = (
         : []),
     ],
   };
-  if (view.kind === "summary")
+  if (view.kind === "summary") {
+    const summaryRows = rows
+      .slice(0, INVENTORY_SUMMARY_ROW_LIMIT)
+      .map((record, sourceIndex) => ({ source_index: sourceIndex, record }));
     return ok({
       ...shared,
       kind: "summary" as const,
@@ -129,9 +158,16 @@ export const projectNativeInventoryView = (
         row_count: rows.length,
         discovery_coverage: "unknown" as const,
         selectable_fields: fieldSchema.options,
+        rows: summaryRows,
+        next_offset:
+          summaryRows.length < rows.length ? summaryRows.length : null,
       },
-      coverage: completeWithinViewCoverage(rows.length),
+      coverage:
+        summaryRows.length === rows.length
+          ? completeWithinViewCoverage(rows.length)
+          : pageViewCoverage(0, summaryRows.length, rows.length),
     });
+  }
   // Normalize the selection once: repeated caller fields must not multiply
   // work or temporary entries for every retained row. Keep the original view.
   const fields =

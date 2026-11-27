@@ -4705,11 +4705,13 @@ public final class ReaGhidraBridge extends HeadlessScript {
         Function function = functionAtOrContaining(address);
         if (function == null)
             // Other procedure operations retain their analysis-address semantics.
-            throw new RequestFailure("procedure_not_found", "No procedure exists at the requested address: " + value +
+            throw new RequestFailure("procedure_not_found", "No procedure starts at or contains the requested address: " + value +
                 (isCodeOutsideFunctions(address) ? ". " + CODE_OUTSIDE_FUNCTIONS +
                     "; procedure_pseudo_code can decompile it on the fly, and inspect_native_instruction reads its instructions" : "") +
                 "; Ghidra image base: " + canonicalAddress(currentProgram.getImageBase()) +
-                ". Choose an observed analysis address. CLI: rea search <path> . --kind procedures --mode regex --provider ghidra --json; " +
+                ". This address is outside every analyzed Ghidra function, such as an unannexed body, import slot, or data. " +
+                "Use MCP resolve_containing_procedure to distinguish not_in_procedure from outside_segments, and MCP read_bytes or objdump for bytes outside the analyzed inventory. " +
+                "To select a known procedure, choose an observed analysis address. CLI: rea search <path> . --kind procedures --mode regex --provider ghidra --json; " +
                 "MCP: list_procedures. Inspect the loaded base and source mappings with CLI rea analyze <path> --provider ghidra --json " +
                 "and rea inspect-native-load-image <path> --provider ghidra --json, or MCP binary_overview and inspect_native_load_image. " +
                 "Repeat the original target options. For decompile, select source coordinates explicitly with --file-offset=0x... or MCP procedure file-offset:0x....");

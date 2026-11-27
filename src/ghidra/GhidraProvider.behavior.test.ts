@@ -1788,9 +1788,17 @@ describe("Ghidra procedure lookup projection", () => {
           code: "invalid_request",
           message,
           details: {
-            related_operations: code.startsWith("file_offset_")
-              ? ["inspect_native_load_image"]
-              : ["list_procedures", "search_procedures"],
+            related_operations:
+              code === "procedure_not_found"
+                ? [
+                    "resolve_containing_procedure",
+                    "read_bytes",
+                    "list_procedures",
+                    "search_procedures",
+                  ]
+                : code.startsWith("file_offset_")
+                  ? ["inspect_native_load_image"]
+                  : ["list_procedures", "search_procedures"],
             issues: [
               {
                 path: ["procedure"],
@@ -1803,6 +1811,13 @@ describe("Ghidra procedure lookup projection", () => {
         expect(projected).not.toHaveProperty("recovery");
         expect(projected.remediation.action).toContain(remedy);
         expect(projected.remediation.action).toContain(qualification);
+        if (code === "procedure_not_found") {
+          expect(projected.remediation.action).toContain(
+            "resolve_containing_procedure",
+          );
+          expect(projected.remediation.action).toContain("not_in_procedure");
+          expect(projected.remediation.action).toContain("read_bytes");
+        }
         expect(projected.remediation.action).not.toContain("(CLI:");
         expect(projected.remediation.action).not.toContain(
           "REA_GHIDRA_PROJECT_PATH",
@@ -1976,7 +1991,12 @@ describe("Ghidra missing main on a Mach-O with LC_MAIN", () => {
       expect(projected).toMatchObject({
         code: "invalid_request",
         details: {
-          related_operations: ["list_procedures", "search_procedures"],
+          related_operations: [
+            "resolve_containing_procedure",
+            "read_bytes",
+            "list_procedures",
+            "search_procedures",
+          ],
           diagnostics: { remote_code: "procedure_not_found" },
         },
       });

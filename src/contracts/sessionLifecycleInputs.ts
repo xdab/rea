@@ -2,7 +2,10 @@ import {
   TARGET_FORMAT_HINTS,
   type TargetFormatHint,
 } from "../domain/targetFormats.js";
-import { absoluteLocalPathStringSchema } from "../domain/localPath.js";
+import {
+  absoluteLocalPathStringSchema,
+  homeSelectableAbsoluteLocalPathStringSchema,
+} from "../domain/localPath.js";
 import {
   binaryArchitectureSchema,
   rawBinaryBaseAddressSchema,
@@ -21,14 +24,15 @@ import {
 import { analysisProviderSelectorSchema } from "../domain/providerSelection.js";
 
 /** Caller-supplied analysis snapshot path; must name its destination absolutely. */
-const snapshotPathSchema = absoluteLocalPathStringSchema.describe(
-  "Absolute local filesystem path for the analysis snapshot; relative paths are rejected.",
+const snapshotPathSchema = homeSelectableAbsoluteLocalPathStringSchema.describe(
+  "Absolute local filesystem path for the analysis snapshot; a leading ~ expands to the home directory, and relative paths are rejected.",
 );
 
 /** Caller-supplied analysis target path; must name the target absolutely. */
-const binaryTargetPathSchema = absoluteLocalPathStringSchema.describe(
-  "Absolute local filesystem path for the analysis target; relative paths are rejected.",
-);
+const binaryTargetPathSchema =
+  homeSelectableAbsoluteLocalPathStringSchema.describe(
+    "Absolute local filesystem path for the analysis target; a leading ~ expands to the home directory, and relative paths are rejected.",
+  );
 
 /** Collect the open_binary load fields into the selection that target admission owns. */
 export const openBinaryLoadSelection = (input: {

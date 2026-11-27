@@ -112,17 +112,22 @@ it("retains a complete pseudocode observation once and pages its exact text thro
   }
   expect(restored).toBe(text);
   expect(calls).toEqual(executions);
-  // Omitted detail is budgeted; complete delivery is requested explicitly.
-  for (const detail of ["complete"] as const) {
-    const complete = await mcp.callTool({
+  // summary is the default; complete delivery is requested explicitly.
+  for (const detail of [undefined, "complete", "summary"] as const) {
+    const repeated = await mcp.callTool({
       name: "procedure_pseudo_code",
       arguments: { procedure: "fixture_main", detail },
     });
-    expect(complete.isError).not.toBe(true);
+    expect(repeated.isError).not.toBe(true);
     expect(
-      contract.outputSchema.safeParse(complete.structuredContent).success,
+      contract.outputSchema.safeParse(repeated.structuredContent).success,
     ).toBe(true);
-    expect(parseEvidence(complete.structuredContent)).toEqual(parent);
+    // Complete (including the omitted-detail default) returns the retained
+    // observation; summary returns the compact view. Neither executes the
+    // provider again.
+    expect(parseEvidence(repeated.structuredContent)).toEqual(
+      detail === "summary" ? parseEvidence(reply.structuredContent) : parent,
+    );
   }
 });
 

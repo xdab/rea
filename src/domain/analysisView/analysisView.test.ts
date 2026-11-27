@@ -16,6 +16,7 @@ import {
   projectJavaScriptFacts,
 } from "./javascriptFactsView.js";
 import { functionDossierSchema } from "../native/functionDossier.js";
+import { SUMMARY_PSEUDOCODE_TEXT_LIMIT } from "./summarySchemas/nativeFunctionSummarySchema.js";
 import { ghidraFunctionDossier } from "../ghidraValues.fixture.js";
 import { JAVASCRIPT_APPLICATION_EVIDENCE_EXAMPLE } from "../../contracts/javascript/javascriptRuntimeReconciliationExample.js";
 import { ARTIFACT_COMPARISON_EXAMPLE } from "../../contracts/artifactComparisonExample.js";
@@ -137,6 +138,14 @@ it("projects a compact analyze_function summary that validates and retains the d
     parent_operation: "analyze_function",
     parent_evidence_id: parent.evidenceId,
     artifact: parent.artifact,
+    procedure: { address: "0x401000" },
+    pseudocode: {
+      available: true,
+      text: expect.any(String),
+      text_truncated: false,
+    },
+    comments: expect.any(Array),
+    counts: { assembly: 2, incoming_references: 0 },
     summary: {
       procedure: { address: "0x401000" },
       pseudocode: { available: true },
@@ -145,6 +154,30 @@ it("projects a compact analyze_function summary that validates and retains the d
       counts: { assembly: 2, incoming_references: 0 },
     },
   });
+});
+
+it("bounds the flat pseudocode text and names the paging recovery", () => {
+  const fixture = functionDossierSchema.parse(ghidraFunctionDossier());
+  const dossier = functionDossierSchema.parse({
+    ...fixture,
+    pseudocode: "x".repeat(SUMMARY_PSEUDOCODE_TEXT_LIMIT + 10),
+  });
+  const summary = projectAnalysisView(nativeParent(dossier), {
+    kind: "summary",
+  });
+  if (!summary.ok) throw summary.error;
+  expect(analysisViewResultSchema.parse(summary.value)).toMatchObject({
+    kind: "summary",
+    pseudocode: {
+      available: true,
+      code_units: SUMMARY_PSEUDOCODE_TEXT_LIMIT + 10,
+      text: "x".repeat(SUMMARY_PSEUDOCODE_TEXT_LIMIT),
+      text_truncated: true,
+    },
+  });
+  expect(summary.value.unknowns).toContain(
+    "pseudocode text is truncated in this summary; page the remainder with inspect_analysis_view",
+  );
 });
 
 it("keeps omitted optional dossier records unknown in the analyze_function summary", () => {
